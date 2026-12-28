@@ -179,15 +179,20 @@ const Engine = (() => {
   }
 
   // ---------- 5. Réorganiser une routine ----------
-  // Exercices habituels d'une séance ; liste vide s'il n'en reste pas deux à comparer.
-  const keep = (A, S) => { const L = S.ex.filter(e => A.usual.has(e.name)); return L.filter(e => muscle(e.name) !== 'autre').length > 1 ? L : []; };
+  // Exercices gardés dans une séance : ceux que tu fais souvent en ce moment, ou au moins une fois sur deux dans cette séance-là
+  // (6 dernières fois). Une séance rare garde donc ses exercices. Liste vide s'il n'en reste pas deux à comparer.
+  function keep(A, S) {
+    const k = S.title.trim(), last = A.ses.filter(x => x.title.trim() === k).slice(-6);
+    const often = n => { const c = last.filter(x => x.ex.some(e => e.name === n)).length; return c > 1 && c >= last.length / 2; };
+    const L = S.ex.filter(e => A.usual.has(e.name) || often(e.name)); return L.filter(e => muscle(e.name) !== 'autre').length > 1 ? L : [];
+  }
+  // Exercices de l'onglet « La preuve » : les habituels, et ceux des séances faites depuis moins de 6 mois.
+  const shown = (A, R) => new Set([...A.usual, ...R.filter(r => r.last.t >= A.ses[A.ses.length - 1].t - 180 * DAY).flatMap(r => keep(A, r.last).map(e => e.name))]);
   function routines(A) {
     const m = new Map();
     for (const S of A.ses) { const k = S.title.trim(), r = m.get(k) || { title: k, n: 0 }; r.n++; r.last = S; m.set(k, r); }
     const all = [...m.values()].filter(r => r.last.ex.filter(e => muscle(e.name) !== 'autre').length > 1).sort((a, b) => b.last.t - a.last.t);
-    // Une routine abandonnée ou presque vide sans ses exercices rares ne sert à rien ici.
-    const live = all.filter(r => r.last.t >= A.since && keep(A, r.last).length), pool = live.length ? live : all;
-    const often = pool.filter(r => r.n >= 3); return (often.length ? often : pool).slice(0, 8);
+    const often = all.filter(r => r.n >= 3); return (often.length ? often : all).slice(0, 8);
   }
   function plan(A, S) {
     const usual = keep(A, S), all = S.ex.map((e, i) => {
@@ -197,7 +202,7 @@ const Engine = (() => {
     // `real` : perte subie ce jour-là, exercices rares compris. Elle donne les reps que tu ferais au frais.
     losses(all).forEach((l, i) => { all[i].real = l.pct; });
     if (!usual.length) return all;
-    const out = all.filter(e => A.usual.has(e.name));
+    const out = all.filter(e => usual.some(u => u.name === e.name));
     for (const e of out) if (e.ss != null && out.filter(x => x.ss === e.ss).length < 2) e.ss = null;
     return out;
   }
@@ -244,6 +249,6 @@ const Engine = (() => {
     while (at > 0 && at < rest.length && rest[at - 1].ss != null && rest[at - 1].ss === rest[at].ss) at += d;
     rest.splice(at, 0, ...run); return rest;
   }
-  return { fromCSV, parseDate, muscle, linked, analyse, routines, plan, losses, optimise, heavy, repsFor, move, learn, trend, rng };
+  return { fromCSV, parseDate, muscle, linked, analyse, routines, shown, plan, losses, optimise, heavy, repsFor, move, learn, trend, rng };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

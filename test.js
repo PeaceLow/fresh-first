@@ -23,12 +23,19 @@ assert.equal(new Set(Engine.optimise(P, null).map(e => e.id)).size, P.length);
 { const D = demoSets(), days = [...new Set(D.map(s => s.t))], of = n => days.filter(t => D.find(s => s.t === t).title === n), add = (t, title, ex) => ({ t, title, ex, type: 'normal', kg: 40, reps: 8, ss: null }), push = of('Push'), M = 'Développé Militaire (Barre)', O = 'Tirage Vertical (Machine)';
   const X = [...of('Pull').slice(0, 15).map(t => add(t, 'Pull', O)), ...push.slice(0, 5).flatMap(t => [1, 2, 3].map(i => add(t - i * 36e5, 'Vieille routine', i > 1 ? M : 'Écarté (Machine)')))];
   const one = [add(push.at(-1), 'Push', M)], B = Engine.analyse([...X, ...one, ...D]), names = r => Engine.plan(B, r.last).map(e => e.name), Rb = Engine.routines(B), p = Rb.find(r => r.title === 'Push');
-  assert(p.last.ex.some(e => e.name === M)); assert(!names(p).includes(M)); assert.equal(names(p).length, 5); assert(!Rb.some(r => r.title === 'Vieille routine'));
+  assert(p.last.ex.some(e => e.name === M)); assert(!names(p).includes(M)); assert.equal(names(p).length, 5); assert(!Engine.shown(B, Rb).has(M));
   assert(B.ex[O] === undefined || !B.usual.has(O)); assert(!B.usual.has(O)); assert.equal(B.times[O], 15);
   const dc = Engine.plan(B, p.last).find(e => e.name.startsWith('Développé Couché')); assert(dc.real < 0, 'la fatigue du jour compte');
   // Trois fois récemment : il revient. Longue pause : la période s'élargit au lieu de tout masquer.
   assert(Engine.analyse([...push.slice(-3).map(t => add(t, 'Push', M)), ...D]).usual.has(M));
   const gap = Engine.analyse([...D, ...D.filter(s => s.t === push.at(-1)).map(s => ({ ...s, t: s.t + 120 * 864e5 }))]); assert.equal(Engine.plan(gap, gap.ses.at(-1)).length, 5);
+  // Séance rare : elle reste affichée avec ses exercices habituels, sauf celui fait une seule fois. La preuve les montre aussi.
+  for (const ago of [[230, 170, 110, 70], [200, 120, 50, 9]]) {
+    const low = ago.flatMap((d, i) => ['Squat (Barre)', 'Soulevé de Terre Roumain (Barre)', ...(i === 3 ? ['Fentes (Haltère)'] : [])].map(x => add(days.at(-1) - d * 864e5 - 36e5, 'Lower', x)));
+    const Z = Engine.analyse([...low, ...D]), Rz = Engine.routines(Z), r = Rz.find(r => r.title === 'Lower');
+    assert(r, 'la séance rare reste'); assert.equal(Rz.length, 5); assert(Engine.shown(Z, Rz).has('Squat (Barre)'));
+    assert.deepEqual(Engine.plan(Z, r.last).map(e => e.name), ['Squat (Barre)', 'Soulevé de Terre Roumain (Barre)']);
+  }
   // Gainage et cardio n'ont pas de reps : faits à chaque séance, ils restent affichés.
   assert(Engine.analyse([...push.map(t => ({ ...add(t, 'Push', 'Planche'), kg: 0, reps: 0 })), ...D]).usual.has('Planche'));
   assert.equal(Engine.routines(Engine.analyse(D)).length, 4);

@@ -22,7 +22,7 @@
 
   // ---------- Données ----------
   function load(data, isDemo, account = null, muscles) {
-    sets = data; demo = isDemo; hevy = account; Engine.learn(muscles); document.body.classList.remove('loading'); A = Engine.analyse(sets); R = Engine.routines(A); sel = worstRoutine();
+    sets = data; demo = isDemo; hevy = account; Engine.learn(muscles); document.body.classList.remove('loading'); A = Engine.analyse(sets); R = Engine.routines(A); A.shown = Engine.shown(A, R); sel = worstRoutine();
     render();
   }
   const loadDemo = () => { const d = new Date(); d.setDate(d.getDate() - 1); load(demoSets(4, 0.006, d, lang), true); };
@@ -84,8 +84,8 @@
   // Un exercice fait moins de 10 fois ne passe devant que si aucun autre ne perd de reps.
   const known = e => e.times >= 10;
   const worst = P => (P.some(e => known(e) && e.was) ? P.filter(known) : P).reduce((m, e) => !m || e.was + e.own / 2 > m.was + m.own / 2 ? e : m, null);
-  // On ouvre sur la routine où il y a le plus à gagner.
-  function worstRoutine() { let b = 0, v = -1; R.forEach((r, i) => { const w = worst(planOf(r)), x = w ? (w.was + w.own / 2) * (known(w) ? 1 : .01) : 0; if (x > v) { v = x; b = i; } }); return b; }
+  // On ouvre sur la routine où il y a le plus à gagner, parmi celles que tu fais en ce moment.
+  function worstRoutine() { let b = 0, v = -1; R.forEach((r, i) => { const w = worst(planOf(r)), x = w ? (w.was + w.own / 2) * (known(w) ? 1 : .01) * (r.last.t >= A.since ? 1 : .001) : 0; if (x > v) { v = x; b = i; } }); return b; }
 
   const list = SessionList({ root: $('list'), onMove: (id, to) => { now = Engine.move(now, id, to); manual = true; view = 'after'; draw(); }, onPick: id => { focus = id; solve(); }, text: { name: e => short(e.name), pick: e => esc(T.pick(cut(e.name)[0])), grip: e => esc(T.grip(cut(e.name)[0])) } });
 
@@ -133,7 +133,7 @@
   }
 
   // ---------- La preuve ----------
-  const ranked = () => Object.values(A.ex).filter(e => A.usual.has(e.ex)).sort((a, b) => a.est - b.est), link = e => '#preuve/' + encodeURIComponent(e.ex);
+  const ranked = () => Object.values(A.ex).filter(e => A.shown.has(e.ex)).sort((a, b) => a.est - b.est), link = e => '#preuve/' + encodeURIComponent(e.ex);
   // Une ligne « après n séries » : les reps faites, puis les reps perdues.
   const repRow = (n, total, gone) => `<div><span>${n ? T.rowAfter(n) : T.rowFresh}</span><span class="dots" aria-hidden="true">${'<i class="dot on"></i>'.repeat(total - gone)}${'<i class="dot lost"></i>'.repeat(gone)}</span><b>${T.reps(total - gone)}</b></div>`;
   function proof() {
@@ -144,7 +144,7 @@
     if (clear) $('steps').innerHTML = [0, 6, 12].map(n => repRow(n, 10, Math.round(Engine.repsFor(o.est * n, 10)))).join('');
     const L = ranked(), reps = e => Math.max(0, -e.est) * SPAN / 100 * 40, max = Math.max(1, ...L.map(reps));
     $('exs').innerHTML = L.map(e => `<li><a href="${esc(link(e))}" class="${e.sure ? '' : 'unsure'}"><strong>${short(e.ex)}</strong><span class="gauge"><i style="width:${reps(e) / max * 100}%"></i></span><b>${e.sure ? `−${num(reps(e))} rep${reps(e) >= 2 ? 's' : ''}` : T.unsureTag}</b></a></li>`).join('') || `<li>${T.exNone}</li>`;
-    const aside = new Set(A.pts.map(o => o.ex).filter(n => !A.usual.has(n))).size; $('aside').hidden = !aside; $('aside').textContent = T.aside(aside);
+    const aside = new Set(A.pts.map(o => o.ex).filter(n => !A.shown.has(n))).size; $('aside').hidden = !aside; $('aside').textContent = T.aside(aside);
     $('others').innerHTML = [[A.rest, 1], [A.late, 2]].map(([e, i]) => `<p><strong>${T.fx[i][0]}</strong><span>${T.fx[i][1]}</span><b>${!e ? T.fxFew : e.sure ? T.fxSure(pct(e.est)) : T.fxUnsure}</b></p>`).join('');
     $('how').innerHTML = li(T.how);
     $('lim').innerHTML = li([...T.lim, A.splits.length ? T.splitFound(A.splits.map(s => `${s.name} (${s.parts.map(p => T.around(load1(p.kg))).join(', ')})`).join(' ; ')) : T.split]);
