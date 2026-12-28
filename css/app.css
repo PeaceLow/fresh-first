@@ -23,7 +23,10 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: roun
 .defs { position: absolute; }
 .btn svg, .grip svg { width: 20px; height: 20px; flex: none; }
 .fine { font-size: .875rem; color: var(--soft); }
-#rare, #aside { margin: 14px 0; }
+#rare, #aside { margin: 16px 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.chips .btn { max-width: 100%; padding: 6px 16px; white-space: normal; text-align: left; font-size: .875rem; }
+.chips [aria-pressed=true] { background: var(--wash); border-color: var(--wash); }
 
 .top { display: flex; align-items: center; gap: 8px; max-width: 1080px; margin: auto; padding: 18px 24px; }
 .brand { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; font-weight: 800; font-stretch: 118%; white-space: nowrap; }

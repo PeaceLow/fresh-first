@@ -36,6 +36,13 @@ assert.equal(new Set(Engine.optimise(P, null).map(e => e.id)).size, P.length);
     assert(r, 'la séance rare reste'); assert.equal(Rz.length, 5); assert(Engine.shown(Z, Rz).has('Squat (Barre)'));
     assert.deepEqual(Engine.plan(Z, r.last).map(e => e.name), ['Squat (Barre)', 'Soulevé de Terre Roumain (Barre)']);
   }
+  // Exercice habituel sauté à la dernière séance : il reste dans la liste, à sa place. Abandonné depuis 3 séances : il en sort, mais on peut l'ajouter.
+  { const I = 'Développé Couché Incliné (Smith Machine)', first = 'Développé Couché (Barre)';
+    const mix = turns => D.flatMap(s => s.title === 'Push' && s.ex === first && s.type !== 'warmup' && turns.includes(push.length - 1 - push.indexOf(s.t)) ? [s, { ...s, ex: I, kg: 40 }] : [s]);
+    const list = (turns, picked) => { const Z = Engine.analyse(mix(turns)), S = Engine.routines(Z).find(r => r.title === 'Push').last; assert(!S.ex.some(e => e.name === I)); return { L: Engine.plan(Z, S, picked), X: Engine.extras(Z, S, picked) }; };
+    for (const turns of [[1, 2, 3, 4, 5, 6], [1, 3, 5], [2, 4, 6, 7]]) { const { L, X } = list(turns), i = L.findIndex(e => e.name === I); assert.equal(i, L.findIndex(e => e.name === first) + 1, turns + ''); assert.equal(L.length, 6); assert(L[i].sets === 3 && L[i].kg === 40 && L[i].real < 0); assert(!X.includes(I)); assert.deepEqual(L.map(e => e.id), [0, 1, 2, 3, 4, 5]); }
+    const gone = list([3, 4, 5, 6, 7]); assert.equal(gone.L.length, 5); assert.deepEqual(gone.X, [I]);
+    const back = list([3, 4, 5, 6, 7], new Set([I])); assert.equal(back.L.length, 6); assert.deepEqual(back.X, []); }
   // Gainage et cardio n'ont pas de reps : faits à chaque séance, ils restent affichés.
   assert(Engine.analyse([...push.map(t => ({ ...add(t, 'Push', 'Planche'), kg: 0, reps: 0 })), ...D]).usual.has('Planche'));
   assert.equal(Engine.routines(Engine.analyse(D)).length, 4);

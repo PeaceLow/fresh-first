@@ -8,6 +8,7 @@
   let lang = store.get(LANG) || (navigator.language.startsWith('fr') ? 'fr' : 'en'), T = I18N[lang];
   let hevy = null; // compte connecté : { user }
   let sets, demo = true, A, R = [], sel = 0, base = [], now = [], focus = null, view = 'before', manual = false;
+  let picked = {}; // exercices ajoutés à la main, par séance
 
   // ---------- Mise en forme ----------
   const num = (x, d = 1) => new Intl.NumberFormat(T.locale, { minimumFractionDigits: d, maximumFractionDigits: d }).format(x);
@@ -22,7 +23,7 @@
 
   // ---------- Données ----------
   function load(data, isDemo, account = null, muscles) {
-    sets = data; demo = isDemo; hevy = account; Engine.learn(muscles); document.body.classList.remove('loading'); A = Engine.analyse(sets); R = Engine.routines(A); A.shown = Engine.shown(A, R); sel = worstRoutine();
+    picked = {}; sets = data; demo = isDemo; hevy = account; Engine.learn(muscles); document.body.classList.remove('loading'); A = Engine.analyse(sets); R = Engine.routines(A); A.shown = Engine.shown(A, R); sel = worstRoutine();
     render();
   }
   const loadDemo = () => { const d = new Date(); d.setDate(d.getDate() - 1); load(demoSets(4, 0.006, d, lang), true); };
@@ -79,7 +80,7 @@
   // ---------- Séance ----------
   // Reps perdues, arrondies : les ronds, les étiquettes et les phrases disent toujours la même chose.
   const lost = (e, pct) => e.g === 'autre' ? 0 : Math.round(Engine.repsFor(pct, e.reps));
-  const planOf = r => { const P = Engine.plan(A, r.last), L = Engine.losses(P); return P.map((e, i) => { const l = lost(e, L[i].pct); return { ...e, was: l, total: Math.min(30, Math.round(e.reps) + lost(e, e.real)) }; }); };
+  const planOf = r => { const P = Engine.plan(A, r.last, picked[r.title]), L = Engine.losses(P); return P.map((e, i) => { const l = lost(e, L[i].pct); return { ...e, was: l, total: Math.min(30, Math.round(e.reps) + lost(e, e.real)) }; }); };
   // Exercice qui perd le plus ; à égalité, celui dont l'effet est net.
   // Un exercice fait moins de 10 fois ne passe devant que si aucun autre ne perd de reps.
   const known = e => e.times >= 10;
@@ -97,15 +98,25 @@
     sel = i; for (const b of $('routines').querySelectorAll('button')) b.setAttribute('aria-pressed', +b.dataset.i === i);
     $('work').hidden = !R[i]; if (!R[i]) { $('h1').textContent = T.h1None; $('sub').textContent = T.none; return; }
     base = planOf(R[i]); now = base; view = 'before'; manual = false; const w = worst(base); focus = w && w.was ? w.id : null;
-    list.set(base); draw(true);
+    list.set(base); chips(); draw(true);
   }
+  // Exercices de cette séance qui ne sont pas dans la liste : on peut les ajouter, puis les retirer.
+  function chips() {
+    const r = R[sel], mine = [...picked[r.title] || []], more = Engine.extras(A, r.last, picked[r.title]);
+    $('chips').innerHTML = [...mine, ...more].map((n, i) => `<button type="button" class="btn" data-n="${esc(n)}" aria-pressed="${i < mine.length}">${i < mine.length ? '✓' : '+'} ${esc(n)}</button>`).join('');
+    $('rare').hidden = !mine.length && !more.length;
+  }
+  $('chips').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return; const n = b.dataset.n, P = picked[R[sel].title] ??= new Set(); if (!P.delete(n)) P.add(n);
+    pick(sel); [...$('chips').children].find(x => x.dataset.n === n)?.focus({ preventScroll: true });
+  };
   function solve() { now = Engine.optimise(base, focus); manual = false; view = 'after'; draw(); }
 
   function draw(jump) {
     const after = view === 'after', shown = after ? now : base, L = Engine.losses(shown), info = {}, D = {};
     shown.forEach((e, i) => {
       const l = Math.min(e.total, lost(e, L[i].pct)), gain = after ? e.was - l : 0, off = e.g === 'autre'; D[e.id] = { e, l, gain, i, prior: L[i].prior };
-      info[e.id] = { lost: l, gain, after, focus: e.id === focus, sub: `${e.kg ? load1(e.kg) : T.body} × ${e.total - l}${e.ss != null ? ', superset' : ''}`, 
+      info[e.id] = { lost: l, gain, after, focus: e.id === focus, sub: `${e.kg ? load1(e.kg) : T.body} × ${e.total - l}${e.ss != null ? ', superset' : ''}${cut(e.name)[1] ? ` · ${cut(e.name)[1]}` : ''}`,
         // « Avant » montre ce que tu perds ; « Après » ne montre que ce qui change.
         val: off ? '' : gain > 0 ? T.repsWon(T.reps(gain)) : after ? (gain < 0 ? T.repsLost(T.reps(-gain)) : '') : l ? T.repsLost(T.reps(l)) : '' };
     });
@@ -127,7 +138,7 @@
     $('fix').hidden = after || !f || !f.l; $('mine').hidden = !(after && demo); $('send').hidden = !(after && can && changed); $('copy').hidden = !after || demo || !changed; $('copy').classList.toggle('primary', !can);
     $('acts').hidden = [...$('acts').children].every(b => b.hidden);
     $('view').hidden = !changed; for (const b of $('view').children) b.setAttribute('aria-pressed', b.dataset.v === view);
-    $('hint').textContent = T.tapHint; const out = R[sel].last.ex.filter(e => !base.some(b => b.name === e.name)); $('rare').hidden = !out.length; $('rare').textContent = out.length ? T.rare(out.map(e => cut(e.name)[0]).join(', ')) : ''; $('copy').textContent = T.copy;
+    $('hint').textContent = T.tapHint; $('copy').textContent = T.copy;
     const c = f && A.ex[f.e.name]; $('proof').parentElement.hidden = !c; if (c) { $('proof').textContent = c.sure ? T.proof(T.nSessions(c.n)) : T.proofUnsure(T.nSessions(c.n)); $('proofLink').href = link(c); }
     $('sendT').textContent = T.sendText(R[sel].title); $('sendMsg').textContent = ''; $('sendOk').hidden = false;
   }
