@@ -1,4 +1,4 @@
-/* Graphiques SVG de l'onglet « La preuve ». */
+/* Graphiques SVG de la page du détail du calcul. */
 const Charts = (() => {
   const ticks = (lo, hi, n) => { const raw = (hi - lo) / n, p = 10 ** Math.floor(Math.log10(raw)), s = [1, 2, 5, 10].map(m => m * p).find(s => s >= raw), out = []; for (let v = Math.ceil(lo / s) * s; v <= hi + 1e-9; v += s) out.push(+v.toFixed(6)); return out; };
 

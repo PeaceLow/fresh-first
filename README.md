@@ -4,7 +4,7 @@
 
 Lit ton historique Hevy, calcule ce que chaque exercice perd selon les séries déjà faites avant lui, et propose un meilleur ordre pour tes routines. Prévu pour Hevy Labs, catégorie Insight. Projet indépendant, non affilié à Hevy.
 
-Une idée par écran : l'app montre les reps que l'ordre te fait perdre, un bouton les récupère. En français et en anglais, sur téléphone comme sur ordinateur.
+Une question par écran : quelle séance améliorer, quel exercice compte le plus, puis le nouvel ordre à envoyer dans Hevy. En français et en anglais, sur téléphone comme sur ordinateur.
 
 ## Lancer
 
@@ -19,7 +19,7 @@ Ne versionne jamais ton propre export ni ton `.env`.
 
 - `js/engine.js` : lecture du CSV, analyse, optimiseur (fonctions pures, sans dépendance)
 - `js/demo.js` : sportif inventé, avec une perte connue de 0,6 % par série
-- `js/list.js`, `js/charts.js` : liste de la séance (un rond par rep), graphiques
+- `js/list.js`, `js/charts.js` : liste de la séance (lignes à déplacer), graphiques
 - `js/i18n.js` : tous les textes, en français et en anglais
 - `js/app.js`, `index.html`, `privacy.html`, `css/app.css` : vues et mise en page
 - `api/` : connexion Hevy, lecture des séances, création de la copie de routine
