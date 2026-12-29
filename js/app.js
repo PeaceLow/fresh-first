@@ -56,7 +56,7 @@
   }
   async function send() {
     const r = R[sel].last, b = $('sendOk'); b.disabled = true; $('sendMsg').textContent = T.sending;
-    try { const d = await api('routine', { id: r.rid, order: now.map(e => e.tpl) }); $('sendMsg').textContent = T.sent(d.title); b.hidden = true; } catch (e) { $('sendMsg').textContent = e.message === 'refus' ? T.errLimit : e.message === 'absent' ? T.errGone : why(e); }
+    try { const d = await api('routine', { id: r.rid, order: now.map(e => e.tpl), add: Object.fromEntries(now.map(e => [e.tpl, { sets: e.sets, kg: e.kg, reps: e.reps }])) }); $('sendMsg').textContent = T.sent(d.title); b.hidden = true; } catch (e) { $('sendMsg').textContent = e.message === 'refus' ? T.errLimit : e.message === 'absent' ? T.errGone : why(e); }
     b.disabled = false;
   }
 
