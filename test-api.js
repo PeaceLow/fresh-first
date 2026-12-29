@@ -53,6 +53,12 @@ async function run() {
   const s = await post('/api/routine', { id: push.rid, order }); assert.equal(s.status, 200); const got = S.posted[0], src = routine(push.rid);
   assert.equal(got.title, 'Push (Fresh First)'); assert.equal(got.folder_id, 7); assert.equal(got.exercises.length, src.exercises.length, 'aucun exercice perdu');
   assert.deepEqual(got.exercises.map(e => e.exercise_template_id).filter(x => x !== 'INCONNU'), order); assert.equal(got.exercises[0].pinned_notes[0].content, 'coudes serrés'); assert.deepEqual(got.exercises[0].sets[0].rep_range, { start: 8, end: 12 });
+  // Exercice ajouté dans l'app, absent de la routine : il arrive à sa place (jamais au milieu d'un superset), avec ses séries. Sans ses séries, ou mal formé, il est ignoré.
+  { const add = { AJOUT1: { sets: 3, kg: 40, reps: 8 }, PLANCHE: { sets: 2, kg: 0, reps: 0 }, [order[1]]: { sets: 9, kg: 1, reps: 1 }, 'a/b': { sets: 1, kg: 1, reps: 1 } }, more = [...order.slice(0, 2), 'AJOUT1', ...order.slice(2), 'PLANCHE'];
+    const n = S.posted.length; assert.equal((await post('/api/routine', { id: push.rid, order: [...more, 'a/b', 'SANS', 'AJOUT1'], add })).status, 200);
+    const ex = S.posted[n].exercises, of = id => ex.find(e => e.exercise_template_id === id); assert.deepEqual(ex.map(e => e.exercise_template_id).filter(x => x !== 'INCONNU'), more);
+    assert.equal(ex.length, src.exercises.length + 2); assert.equal(of('AJOUT1').sets.length, 3); assert.equal(of('AJOUT1').sets[0].weight_kg, 40); assert.equal(of('AJOUT1').sets[0].reps, 8);
+    assert.equal(of('PLANCHE').sets[0].reps, null); assert.deepEqual(of(order[1]).sets, got.exercises.find(e => e.exercise_template_id === order[1]).sets, 'les séries de la routine ne changent pas'); }
   S.routines = 4; assert.equal((await (await post('/api/routine', { id: push.rid, order })).json()).error, 'refus');
 
   S.mode = 'court'; await login(); const old = S.refresh; assert.equal((await call('/api/sync')).status, 200); assert.notEqual(S.refresh, old, 'jeton renouvelé'); assert.equal((await call('/api/sync')).status, 200, 'le nouveau jeton a bien été gardé');
