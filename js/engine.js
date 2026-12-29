@@ -200,7 +200,7 @@ const Engine = (() => {
     return { out, extras: extras.sort((a, b) => count(b) - count(a)).slice(0, 8) };
   }
   const extras = (A, S, picked) => roster(A, S, picked).extras;
-  // Exercices de l'onglet « La preuve » : les habituels, et ceux des séances faites depuis moins de 6 mois.
+  // Exercices de la page du détail du calcul : les habituels, et ceux des séances faites depuis moins de 6 mois.
   const shown = (A, R) => new Set([...A.usual, ...R.filter(r => r.last.t >= A.ses[A.ses.length - 1].t - 180 * DAY).flatMap(r => roster(A, r.last).out.map(m => m.e.name))]);
   function routines(A) {
     const m = new Map();

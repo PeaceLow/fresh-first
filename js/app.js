@@ -7,7 +7,7 @@
 
   let lang = store.get(LANG) || (navigator.language.startsWith('fr') ? 'fr' : 'en'), T = I18N[lang];
   let hevy = null; // compte connecté : { user }
-  let sets, demo = true, A, R = [], sel = 0, base = [], now = [], focus = null, view = 'before', manual = false;
+  let sets, demo = true, A, R = [], sel = 0, base = [], now = [], focus = null, manual = false, edit = false;
   let picked = {}; // exercices ajoutés à la main, par séance
 
   // ---------- Mise en forme ----------
@@ -23,7 +23,7 @@
 
   // ---------- Données ----------
   function load(data, isDemo, account = null, muscles) {
-    picked = {}; sets = data; demo = isDemo; hevy = account; Engine.learn(muscles); document.body.classList.remove('loading'); A = Engine.analyse(sets); R = Engine.routines(A); A.shown = Engine.shown(A, R); sel = worstRoutine();
+    picked = {}; sets = data; demo = isDemo; hevy = account; Engine.learn(muscles); document.body.classList.remove('loading'); A = Engine.analyse(sets); R = Engine.routines(A); A.shown = Engine.shown(A, R); for (const r of R) r.gain = gainOf(r); sel = worstRoutine();
     render();
   }
   const loadDemo = () => { const d = new Date(); d.setDate(d.getDate() - 1); load(demoSets(4, 0.006, d, lang), true); };
@@ -51,7 +51,7 @@
   const why = e => T.err[e.message] || T.err.hevy;
   function tell(text) { $('msg').textContent = text; $('importer').showPopover(); }
   async function sync() {
-    document.body.classList.add('loading'); $('h1').textContent = T.reading; $('sub').textContent = T.readingSub;
+    document.body.classList.add('loading'); route(); $('q1').textContent = T.reading; $('q1s').textContent = T.readingSub;
     try { const d = await api('sync'); if (!d.rows.length) throw new Error('vide'); load(unpack(d), false, { user: d.user }, d.muscles); } catch (e) { start(); tell(why(e)); }
   }
   async function send() {
@@ -61,87 +61,100 @@
   }
 
   // ---------- Cadre ----------
-  function render() {
+  function render(sameSet) {
     T = I18N[lang]; document.documentElement.lang = lang; document.title = T.docTitle;
     for (const el of document.querySelectorAll('[data-t]')) el.textContent = T[el.dataset.t];
     for (const el of document.querySelectorAll('[data-label]')) el.setAttribute('aria-label', T[el.dataset.label]);
     $('lang').textContent = T.langBtn; $('lang').setAttribute('aria-label', T.langLabel); $('lang').lang = lang === 'fr' ? 'en' : 'fr';
     $('wipe').hidden = demo || !!hevy; $('connect').hidden = !!hevy; $('account').hidden = !hevy; $('who').textContent = hevy ? T.connected(hevy.user) : '';
     $('importBtn').textContent = hevy ? T.account : demo ? T.connectShort : T.importBtn;
-    routines(); pick(sel); proof(); route();
+    routines(); pick(sel, sameSet ? focus : null); proof(); route();
   }
+  // Trois étapes, une par écran, puis le détail du calcul. Le bouton Retour du navigateur marche aussi.
+  const STEPS = ['seance', 'choix', 'ordre'];
+  let before = '';
   function route() {
-    const [v, arg] = location.hash.slice(1).split('/'), page = v === 'preuve' ? v : 'seance';
+    const [v, arg] = location.hash.slice(1).split('/'), page = document.body.classList.contains('loading') ? 'seance' : v === 'preuve' || (R.length && able() && STEPS.includes(v)) ? v : 'seance', n = STEPS.indexOf(page);
     for (const x of document.querySelectorAll('main > section')) x.hidden = x.id !== 'v-' + page;
-    for (const x of document.querySelectorAll('.tabs a')) x.hash === '#' + page ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current');
+    $('nav').hidden = !able() && page === 'seance'; $('stepN').textContent = n < 0 ? '' : T.step(n + 1); $('prog').hidden = n < 0; [...$('prog').children].forEach((x, i) => x.classList.toggle('on', i <= n));
     if (page === 'preuve') { let k; try { k = decodeURIComponent(arg || ''); } catch { k = ''; } detail(k); }
+    $('back').hidden = n === 0; $('back').href = n > 0 ? '#' + STEPS[n - 1] : arg && before === '#preuve' ? '#preuve' : '#ordre';
   }
 
   // ---------- Séance ----------
-  // Reps perdues, arrondies : les ronds, les étiquettes et les phrases disent toujours la même chose.
+  const able = () => !!(A && (A.order || Object.keys(A.ex).length)); // assez de séances pour mesurer quelque chose
+  // Reps perdues, arrondies : les étiquettes et les phrases disent toujours la même chose.
   const lost = (e, pct) => e.g === 'autre' ? 0 : Math.round(Engine.repsFor(pct, e.reps));
   const planOf = r => { const P = Engine.plan(A, r.last, picked[r.title]), L = Engine.losses(P); return P.map((e, i) => { const l = lost(e, L[i].pct); return { ...e, was: l, total: Math.min(30, Math.round(e.reps) + lost(e, e.real)) }; }); };
   // Exercice qui perd le plus ; à égalité, celui dont l'effet est net.
   // Un exercice fait moins de 10 fois ne passe devant que si aucun autre ne perd de reps.
-  const known = e => e.times >= 10;
-  const worst = P => (P.some(e => known(e) && e.was) ? P.filter(known) : P).reduce((m, e) => !m || e.was + e.own / 2 > m.was + m.own / 2 ? e : m, null);
-  // On ouvre sur la routine où il y a le plus à gagner, parmi celles que tu fais en ce moment.
+  const known = e => e.times >= 10, lifts = P => P.filter(e => e.g !== 'autre');
+  const worst = P => (lifts(P).some(e => known(e) && e.was) ? lifts(P).filter(known) : lifts(P)).reduce((m, e) => !m || e.was + e.own / 2 > m.was + m.own / 2 ? e : m, null);
+  // Reps gagnées sur cet exercice si on le privilégie.
+  function gainOf(r) { const P = planOf(r), w = worst(P); if (!w || !w.was) return 0; const N = Engine.optimise(P, w.id), i = N.findIndex(e => e.id === w.id); return Math.max(0, w.was - lost(w, Engine.losses(N)[i].pct)); }
+  // On propose la routine où il y a le plus à gagner, parmi celles que tu fais en ce moment.
   function worstRoutine() { let b = 0, v = -1; R.forEach((r, i) => { const w = worst(planOf(r)), x = w ? (w.was + w.own / 2) * (known(w) ? 1 : .01) * (r.last.t >= A.since ? 1 : .001) : 0; if (x > v) { v = x; b = i; } }); return b; }
 
-  const list = SessionList({ root: $('list'), onMove: (id, to) => { now = Engine.move(now, id, to); manual = true; view = 'after'; draw(); }, onPick: id => { focus = id; solve(); }, text: { name: e => short(e.name), pick: e => esc(T.pick(cut(e.name)[0])), grip: e => esc(T.grip(cut(e.name)[0])) } });
+  const card = (name, value, on, title, sub, val, cls) => `<label class="card"><input type="radio" name="${name}" value="${value}"${on ? ' checked' : ''}><span class="nm"><b>${title}</b><small>${sub}</small></span><span class="val ${cls}">${val}</span></label>`;
 
+  // Étape 1 : quelle séance ?
   function routines() {
-    $('choose').textContent = demo ? T.chooseDemo : T.choose; $('intro').hidden = !demo; $('choose').hidden = !R.length;
-    $('routines').innerHTML = R.map((r, i) => `<button type="button" data-i="${i}" aria-pressed="${i === sel}">${esc(r.title)}</button>`).join('');
+    const ok = R.length && able(); $('intro').hidden = !demo; $('routines').hidden = $('go1').hidden = !ok;
+    $('q1').textContent = ok ? T.q1 : T.h1None; $('q1s').textContent = ok ? T.q1s : R.length ? T.noModel : T.none;
+    // En haut : les séances que tu fais en ce moment, de la plus rentable à la moins rentable.
+    $('routines').innerHTML = R.map((r, i) => ({ r, i })).sort((a, b) => (b.r.last.t >= A.since) - (a.r.last.t >= A.since) || (b.i === sel) - (a.i === sel) || b.r.gain - a.r.gain).map(({ r, i }) => card('routine', i, i === sel, esc(r.title), T.exs(Engine.plan(A, r.last).length), r.gain ? T.canGain(T.reps(r.gain)) : T.noGain, r.gain ? 'up' : 'mut')).join('');
   }
-  function pick(i) {
-    sel = i; for (const b of $('routines').querySelectorAll('button')) b.setAttribute('aria-pressed', +b.dataset.i === i);
-    $('work').hidden = !R[i]; if (!R[i]) { $('h1').textContent = T.h1None; $('sub').textContent = T.none; return; }
-    base = planOf(R[i]); now = base; view = 'before'; manual = false; const w = worst(base); focus = w && w.was ? w.id : null;
-    list.set(base); chips(); draw(true);
+  function pick(i, f = null) {
+    sel = i; if (!R[i]) return; edit = false;
+    base = planOf(R[i]); const w = worst(base); focus = lifts(base).some(e => e.id === f) ? f : w && w.id;
+    choices(); list.set(base); chips(); solve(true);
   }
+  // Étape 2 : quel exercice compte le plus ?
+  function choices() {
+    const at = i => i === base.length - 1 ? T.last : T.nth(i + 1);
+    $('choices').innerHTML = base.map((e, i) => ({ e, i })).filter(x => x.e.g !== 'autre').sort((a, b) => b.e.was - a.e.was).map(({ e, i }) => card('focus', e.id, e.id === focus, short(e.name), T.doneAt(at(i)), e.was ? T.lostN(T.reps(e.was), e.was) : T.noGain, e.was ? 'dn' : 'mut')).join('');
+  }
+
+  // Étape 3 : le nouvel ordre.
+  const list = SessionList({ root: $('list'), onMove: (id, to) => { now = Engine.move(now, id, to); manual = true; draw(); }, text: { name: e => short(e.name), grip: e => esc(T.grip(cut(e.name)[0])) } });
   // Exercices de cette séance qui ne sont pas dans la liste : on peut les ajouter, puis les retirer.
   function chips() {
     const r = R[sel], mine = [...picked[r.title] || []], more = Engine.extras(A, r.last, picked[r.title]);
     $('chips').innerHTML = [...mine, ...more].map((n, i) => `<button type="button" class="btn" data-n="${esc(n)}" aria-pressed="${i < mine.length}">${i < mine.length ? '✓' : '+'} ${esc(n)}</button>`).join('');
-    $('rare').hidden = !mine.length && !more.length;
   }
   $('chips').onclick = e => {
     const b = e.target.closest('button'); if (!b) return; const n = b.dataset.n, P = picked[R[sel].title] ??= new Set(); if (!P.delete(n)) P.add(n);
-    pick(sel); [...$('chips').children].find(x => x.dataset.n === n)?.focus({ preventScroll: true });
+    // Les numéros changent avec la liste : on retrouve la priorité et ton ordre par le nom.
+    const top = base.find(x => x.id === focus)?.name, mine = manual && now.map(x => x.name);
+    pick(sel, planOf(R[sel]).find(x => x.name === top)?.id); edit = true;
+    if (mine) { const rank = x => { const i = mine.indexOf(x.name); return i < 0 ? 1e9 : i; }; now = base.slice().sort((a, b) => rank(a) - rank(b)); manual = true; }
+    draw(true); [...$('chips').children].find(x => x.dataset.n === n)?.focus({ preventScroll: true });
   };
-  function solve() { now = Engine.optimise(base, focus); manual = false; view = 'after'; draw(); }
+  // Rien à gagner sur l'exercice choisi : on ne touche pas à ton ordre.
+  function solve(jump) { const f = base.find(e => e.id === focus); now = f && f.was ? Engine.optimise(base, focus) : base; manual = false; draw(jump); }
 
   function draw(jump) {
-    const after = view === 'after', shown = after ? now : base, L = Engine.losses(shown), info = {}, D = {}, was = e => base.findIndex(x => x.id === e.id);
-    shown.forEach((e, i) => {
-      const l = Math.min(e.total, lost(e, L[i].pct)), gain = after ? e.was - l : 0, off = e.g === 'autre'; D[e.id] = { e, l, gain, i, prior: L[i].prior };
-      info[e.id] = { lost: l, gain, after, focus: e.id === focus, sub: `${e.kg ? load1(e.kg) : T.body} × ${e.total - l}${e.ss != null ? ', superset' : ''}${cut(e.name)[1] && !after ? ` · ${cut(e.name)[1]}` : ''}${after && !manual && e.id === focus ? ` · ${T.priority}` : ''}${after && was(e) !== i ? ` · ${T.wasAt(was(e) + 1)}` : ''}`,
-        // « Avant » montre ce que tu perds ; « Après » ne montre que ce qui change.
-        val: off ? '' : gain > 0 ? T.repsWon(T.reps(gain)) : after ? (gain < 0 ? T.repsLost(T.reps(-gain)) : '') : l ? T.repsLost(T.reps(l)) : '' };
+    const L = Engine.losses(now), info = {}, D = {}, extra = (picked[R[sel].title] || new Set()).size > 0;
+    now.forEach((e, i) => {
+      const l = Math.min(e.total, lost(e, L[i].pct)), gain = e.was - l, was = e.total - e.was, is = e.total - l; D[e.id] = { e, gain, i };
+      const reps = !e.reps ? T.noReps : gain ? `${was} → ${T.reps(is)}` : T.reps(is);
+      info[e.id] = { top: !manual && e.id === focus, sub: `${e.kg ? load1(e.kg) + ' · ' : ''}${reps}${e.ss != null ? ' · superset' : ''}`, gain, val: gain > 0 ? `+${gain}` : gain < 0 ? `−${-gain}` : '=' };
     });
-    list.show(shown, info, jump);
+    list.show(now, info, jump);
 
-    const nm = e => esc(cut(e.name)[0]), f = D[focus], place = i => i === shown.length - 1 ? T.last : T.nth(i + 1);
-    const losers = Object.values(D).filter(x => x.gain < 0).sort((a, b) => a.gain - b.gain), sum = losers.reduce((n, x) => n - x.gain, 0), same = losers.every(x => x.gain === -1);
+    const nm = e => esc(cut(e.name)[0]), f = D[focus], all = Object.values(D), changed = now.some((e, i) => e !== base[i]);
+    const losers = all.filter(x => x.gain < 0), sum = losers.reduce((n, x) => n - x.gain, 0), same = losers.every(x => x.gain === -1);
     const trade = !losers.length ? T.free : losers.length === 1 ? T.tradeOne(T.reps(sum), nm(losers[0].e)) : same ? T.tradeSame(T.reps(1), losers.length) : T.tradeSum(T.reps(sum), losers.length);
-    let h, p;
-    if (!A.order && !Object.keys(A.ex).length) { h = T.h1None; p = T.noModel; }
-    else if (after && manual) { const w = Object.values(D).filter(x => x.gain > 0).sort((a, b) => b.gain - a.gain)[0]; h = T.tryTitle; p = `${w ? T.tryWin(T.reps(w.gain), nm(w.e)) : T.tryNone} ${trade}`; }
-    else if (!f) { h = T.okTitle; p = T.okText; }
-    else if (after && f.gain > 0) { h = T.win(T.reps(f.gain), nm(f.e)); p = `${T.winWhy(place(f.i))} ${trade}`; }
-    else if (!after && f.l > 0) { h = T.lose(T.reps(f.l), nm(f.e)); p = T.loseWhy(place(f.i), f.prior); }
-    else { h = T.freshTitle(nm(f.e)); p = T.freshText; }
-    $('h1').innerHTML = h; $('h1').className = after ? 'good' : ''; $('sub').innerHTML = p;
+    const w = !manual && f && f.gain > 0 ? f : all.filter(x => x.gain > 0).sort((a, b) => b.gain - a.gain)[0], r = esc(R[sel].title);
+    $('h1').innerHTML = manual ? T.mineTitle(r) : changed ? T.newTitle(r) : extra ? T.mineTitle(r) : T.okTitle;
+    $('sub').innerHTML = !changed ? extra ? T.added : (f ? T.okText(nm(f.e)) : '') : `${w ? T.tryWin(T.reps(w.gain), nm(w.e)) : T.tryNone} ${trade}`;
 
-    const changed = now.some((e, i) => e !== base[i]), can = !!(hevy && R[sel].last.rid);
-    $('fix').hidden = after || !f || !f.l; $('mine').hidden = !(after && demo); $('send').hidden = !(after && can && changed); $('copy').hidden = !after || demo || !changed; $('copy').classList.toggle('primary', !can);
-    $('acts').hidden = [...$('acts').children].every(b => b.hidden);
-    $('view').hidden = !changed; for (const b of $('view').children) b.setAttribute('aria-pressed', b.dataset.v === view);
-    $('listT').textContent = !after ? T.listNow : manual ? T.listMine : T.listBest; $('hint').textContent = T.tapHint;
-    const key = [['on', T.dotOn], ...(after ? [['won', T.dotWon], ['lost', T.dotTrade]].filter(([k]) => Object.values(D).some(x => k === 'won' ? x.gain > 0 : x.gain < 0)) : [['lost', T.dotLost]])];
-    $('legend').innerHTML = key.map(([k, t]) => `<span><i class="dot ${k}"></i>${t}</span>`).join(''); $('copy').textContent = T.copy;
-    const c = f && A.ex[f.e.name]; $('proof').parentElement.hidden = !c; if (c) { $('proof').textContent = c.sure ? T.proof(T.nSessions(c.n)) : T.proofUnsure(T.nSessions(c.n)); $('proofLink').href = link(c); }
+    const can = !!(hevy && R[sel].last.rid), ready = changed || extra;
+    $('mine').hidden = !demo; $('send').hidden = !can || !ready; $('copy').hidden = demo || can || !ready; $('go3').hidden = [...$('go3').children].every(b => b.hidden);
+    $('list').classList.toggle('edit', edit); $('hint').hidden = !edit; $('rare').hidden = !edit || !$('chips').children.length;
+    $('edit').textContent = edit ? T.editDone : T.edit; $('edit').setAttribute('aria-pressed', edit); $('again').hidden = edit; $('reset').hidden = !(edit && manual);
+    for (const b of document.querySelectorAll('.copy')) b.textContent = T.copy;
+    const c = f && A.ex[f.e.name]; $('proof').parentElement.hidden = !c || edit; if (c) { $('proof').textContent = c.sure ? T.proof(T.nSessions(c.n)) : T.proofUnsure(T.nSessions(c.n)); $('proofLink').href = link(c); }
     $('sendT').textContent = T.sendText(R[sel].title); $('sendMsg').textContent = ''; $('sendOk').hidden = false;
   }
 
@@ -173,11 +186,12 @@
     const P = [...new Set(L.map(o => o.prior))].sort((x, y) => x - y), cut = P.slice(0, -1).reduce((m, p) => { const d = Math.abs(2 * L.filter(o => o.prior <= p).length - L.length); return d < m.d ? { p, d } : m; }, { p: P[0], d: Infinity }).p;
     const group = (G, title) => { const k = G.filter(o => o.r >= 0).length, q = G.map(o => o.prior); return `<div class="week"><p><strong>${title}</strong>, ${T.range(Math.min(...q), Math.max(...q))}</p><p class="score">${T.score(k, G.length)}</p><div class="tiles" aria-hidden="true">${'<i></i>'.repeat(k)}${'<i class="bad"></i>'.repeat(G.length - k)}</div></div>`; };
     const v0 = Engine.trend(L, L[0].t), v1 = Engine.trend(L, end.t), dv = v1 - v0, big = Math.abs(dv) / v0 > .02;
-    box.innerHTML = `<a class="btn quiet back" href="#preuve"><svg><use href="#i-back"/></svg>${T.back}</a><h1>${short(e.ex)}</h1><p class="lead">${e.sure ? T.exSure : e.est < 0 ? T.exUnsure : T.exNo}</p>
+    box.innerHTML = `<h1>${short(e.ex)}</h1><p class="lead">${e.sure ? T.exSure : e.est < 0 ? T.exUnsure : T.exNo}</p>
       <h2>${h.kg ? T.g1(load1(h.kg)) : T.g1body}</h2><p class="fine">${T.g1d}</p><div class="steps">${steps.map(n => repRow(n, h.total, gone(n))).join('')}</div>
       <h2>${T.g2}</h2><p class="fine">${T.g2d}</p>${group(L.filter(o => o.prior <= cut), T.early)}${group(L.filter(o => o.prior > cut), T.late2)}<p class="legend plain"><i class="tile"></i><span>${T.good}</span><i class="tile bad"></i><span>${T.bad}</span></p>
       <h2>${!big ? T.g3flat : dv > 0 ? T.g3up(load1(dv)) : T.g3down(load1(-dv))}</h2><p class="fine">${T.g3d}</p><div class="chart" id="c2"></div>
-      <details id="deep"><summary>${T.more}</summary><p class="fine">${T.ch1d}</p><div class="chart" id="c1"></div></details>`;
+      <details id="deep"><summary>${T.more}</summary><p class="fine">${T.ch1d}</p><div class="chart" id="c1"></div></details>
+      <p class="proof"><a class="link" href="#preuve">${T.allEx}</a></p>`;
     $('deep').ontoggle = () => plot(e); plot(e);
   }
   function plot(e) {
@@ -187,15 +201,15 @@
   }
 
   // ---------- Événements ----------
-  $('routines').onclick = e => { const b = e.target.closest('button'); if (b) pick(+b.dataset.i); };
-  // Sur téléphone, on remonte le titre pour que la liste qui change soit visible.
-  $('fix').onclick = () => { solve(); if ($('list').getBoundingClientRect().top > innerHeight * .6) $('h1').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
-  $('view').onclick = e => { const b = e.target.closest('button'); if (b) { view = b.dataset.v; draw(); } };
-  let copyT; $('copy').onclick = () => { const say = s => { $('copy').textContent = s; clearTimeout(copyT); copyT = setTimeout(() => $('copy').textContent = T.copy, 2000); }, txt = now.map((e, i) => `${i + 1}. ${e.name}`).join('\n'); (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => say(T.copied), () => say(T.copyFail)); };
-  $('lang').onclick = () => { lang = lang === 'fr' ? 'en' : 'fr'; store.set(LANG, lang); T = I18N[lang]; $('msg').textContent = ''; if (demo) { location.hash = location.hash.split('/')[0]; loadDemo(); } else render(); };
+  $('routines').onchange = e => pick(+e.target.value);
+  $('choices').onchange = e => { focus = +e.target.value; edit = false; solve(true); };
+  $('edit').onclick = () => { edit = !edit; draw(); };
+  $('reset').onclick = () => { solve(); $('edit').focus(); };
+  for (const b of document.querySelectorAll('.copy')) b.onclick = () => { const say = s => { b.textContent = s; clearTimeout(b.t); b.t = setTimeout(() => b.textContent = T.copy, 2000); }, txt = now.map((e, i) => `${i + 1}. ${e.name}`).join('\n'); (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => say(T.copied), () => say(T.copyFail)); };
+  $('lang').onclick = () => { lang = lang === 'fr' ? 'en' : 'fr'; store.set(LANG, lang); T = I18N[lang]; $('msg').textContent = ''; if (demo) { const at = [sel, focus]; if (location.hash.includes('/')) location.hash = 'preuve'; loadDemo(); sel = at[0]; focus = at[1]; } render(true); };
   $('csv').onchange = e => { read(e.target.files[0]); e.target.value = ''; };
   $('wipe').onclick = () => { store.del(KEY); $('importer').hidePopover(); location.hash = 'seance'; loadDemo(); };
-  addEventListener('hashchange', () => { route(); scrollTo(0, 0); });
+  addEventListener('hashchange', e => { before = new URL(e.oldURL).hash; route(); scrollTo(0, 0); document.querySelector('main > section:not([hidden]) h1')?.focus({ preventScroll: true }); });
   const files = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
   addEventListener('dragover', e => { if (files(e)) { e.preventDefault(); $('veil').hidden = false; } });
   addEventListener('dragleave', e => { if (!e.relatedTarget) $('veil').hidden = true; });
@@ -206,6 +220,8 @@
   $('logout').onclick = async () => { try { await api('logout', {}); } catch (e) { return tell(why(e)); } $('importer').hidePopover(); location.hash = 'seance'; start(); };
 
   function start() { const saved = restore(); try { if (saved) load(saved, false); else loadDemo(); } catch { loadDemo(); } }
+  // Après un rechargement, les choix faits sont perdus : on repart de la première étape.
+  if (/^#(choix|ordre)$/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
   start();
   const back = new URLSearchParams(location.search).get('hevy');
   if (back) { history.replaceState(null, '', location.pathname + location.hash); tell(T.login[back] || T.login.erreur); }

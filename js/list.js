@@ -1,22 +1,21 @@
-/* La séance : une seule liste, un rond par rep. Les lignes glissent quand l'ordre change, les reps perdues se remplissent. */
-function SessionList({ root, onMove, onPick, text }) {
+/* La séance : une ligne par exercice. Les lignes glissent quand l'ordre change. */
+function SessionList({ root, onMove, text }) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   let order = [], rows = {}, y = {}, goal = {}, drag = null, raf = 0, prev = 0, pitch = 1;
   const measure = () => { const li = root.firstElementChild; if (li) { pitch = li.offsetHeight; root.style.height = order.length * pitch + 'px'; } };
 
   function set(list) {
     order = list; rows = {}; y = {}; drag = null;
-    root.innerHTML = list.map(e => `<li data-id="${e.id}"><button type="button" class="pick" aria-label="${text.pick(e)}"${e.g === 'autre' ? ' disabled' : ''}><span class="pos"></span><span class="nm"><b>${text.name(e)}</b><small></small></span><span class="dots" aria-hidden="true">${'<i class="dot"></i>'.repeat(e.total)}</span><span class="val"></span></button><button type="button" class="grip" aria-label="${text.grip(e)}"><svg><use href="#i-grip"/></svg></button></li>`).join('');
-    list.forEach((e, i) => { const li = root.children[i]; rows[e.id] = { li, pos: li.querySelector('.pos'), sub: li.querySelector('small'), val: li.querySelector('.val'), dots: li.querySelectorAll('.dot') }; });
+    root.innerHTML = list.map(e => `<li data-id="${e.id}"><span class="pos"></span><span class="nm"><b>${text.name(e)}</b><small></small></span><span class="val"></span><button type="button" class="grip" aria-label="${text.grip(e)}"><svg><use href="#i-grip"/></svg></button></li>`).join('');
+    list.forEach((e, i) => { const li = root.children[i]; rows[e.id] = { li, pos: li.querySelector('.pos'), sub: li.querySelector('small'), val: li.querySelector('.val') }; });
   }
-  // info[id] = { lost, gain, after, sub, val, focus }. Après : une rep déjà perdue avant n'est plus dessinée, seul le changement est coloré.
+  // info[id] = { sub, val, gain, top }. `top` : l'exercice que tu privilégies.
   function show(list, info, jump) {
     order = list; measure();
     list.forEach((e, i) => {
       const r = rows[e.id], f = info[e.id]; goal[e.id] = i * pitch; if (jump || !(e.id in y)) y[e.id] = goal[e.id];
-      r.pos.textContent = i + 1; r.sub.textContent = f.sub; r.val.textContent = f.val; r.val.className = 'val ' + (f.gain > 0 ? 'up' : 'dn');
-      r.li.classList.toggle('focus', f.focus);
-      const on = e.total - f.lost, won = Math.max(0, f.gain), old = f.after ? on + Math.max(0, -f.gain) : e.total; r.dots.forEach((d, k) => { d.className = 'dot ' + (k >= old ? 'old' : k >= on ? 'lost' : k >= on - won ? 'on won' : 'on'); d.style.transitionDelay = jump ? '' : Math.max(0, k - on + won) * 90 + 220 + 'ms'; });
+      r.pos.textContent = i + 1; r.sub.textContent = f.sub; r.val.textContent = f.val; r.val.className = 'val ' + (f.gain > 0 ? 'up' : f.gain < 0 ? 'dn' : 'mut');
+      r.li.classList.toggle('top', f.top);
     });
     if (!drag) settle(); run();
   }
@@ -35,7 +34,6 @@ function SessionList({ root, onMove, onPick, text }) {
   const idOf = el => +el.closest('li').dataset.id, posOf = id => order.findIndex(e => e.id === id);
   const move = (id, to) => { to = Math.max(0, Math.min(order.length - 1, to)); if (to !== posOf(id)) onMove(id, to); };
 
-  root.addEventListener('click', e => { const b = e.target.closest('.pick'); if (b) onPick(idOf(b)); });
   root.addEventListener('pointerdown', e => {
     const g = e.target.closest('.grip'); if (!g || e.button) return;
     const id = idOf(g); drag = { id, off: e.clientY - y[id] + scrollY, ptr: e.pointerId, to: posOf(id) }; g.setPointerCapture(e.pointerId); rows[id].li.classList.add('drag');
