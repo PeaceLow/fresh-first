@@ -22,6 +22,7 @@ Ne versionne jamais ton propre export ni ton `.env`.
 - `js/engine.js` : lecture du CSV, analyse, optimiseur (fonctions pures, sans dépendance)
 - `js/demo.js` : sportif inventé, avec une perte connue de 0,6 % par série
 - `js/list.js`, `js/charts.js` : liste de la séance (lignes à déplacer), graphiques
+- `js/theme.js` : thème clair ou sombre
 - `js/i18n.js` : tous les textes, en français et en anglais
 - `js/app.js`, `index.html`, `privacy.html`, `css/app.css` : vues et mise en page
 - `api/` : connexion Hevy, lecture des séances, création de la copie de routine

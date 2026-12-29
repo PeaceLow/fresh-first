@@ -72,6 +72,6 @@ Redirect URI: `APP_URL/api/callback`. Scopes: `read-workout`, `read-exercise`, `
 
 - `js/engine.js`: CSV reading, analysis, optimiser (pure functions)
 - `js/demo.js`: the made-up lifter, with a known loss of 0.6% per set
-- `js/app.js`, `js/list.js`, `js/charts.js`, `js/i18n.js`: screens, list, charts, texts
+- `js/app.js`, `js/list.js`, `js/charts.js`, `js/i18n.js`, `js/theme.js`: screens, list, charts, texts, light and dark themes
 - `api/`: Hevy login, workout reading, routine copy
 - `dev.js`: local server, equivalent to Vercel

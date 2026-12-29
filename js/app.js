@@ -61,6 +61,8 @@
   }
 
   // ---------- Cadre ----------
+  // Le bouton montre et annonce le thème qu'il va mettre.
+  function theme() { const dark = Theme.now() === 'dark'; $('theme').querySelector('use').setAttribute('href', dark ? '#i-sun' : '#i-moon'); $('theme').setAttribute('aria-label', dark ? T.toLight : T.toDark); $('theme').title = dark ? T.toLight : T.toDark; }
   function render(sameSet) {
     T = I18N[lang]; document.documentElement.lang = lang; document.title = T.docTitle;
     for (const el of document.querySelectorAll('[data-t]')) el.textContent = T[el.dataset.t];
@@ -68,7 +70,7 @@
     $('lang').textContent = T.langBtn; $('lang').setAttribute('aria-label', T.langLabel); $('lang').lang = lang === 'fr' ? 'en' : 'fr';
     $('wipe').hidden = demo || !!hevy; $('connect').hidden = !!hevy; $('account').hidden = !hevy; $('who').textContent = hevy ? T.connected(hevy.user) : '';
     $('importBtn').textContent = hevy ? T.account : demo ? T.connectShort : T.importBtn;
-    routines(); pick(sel, sameSet ? focus : null); proof(); route();
+    theme(); routines(); pick(sel, sameSet ? focus : null); proof(); route();
   }
   // Trois étapes, une par écran, puis le détail du calcul. Le bouton Retour du navigateur marche aussi.
   const STEPS = ['seance', 'choix', 'ordre'];
@@ -201,6 +203,7 @@
   }
 
   // ---------- Événements ----------
+  $('theme').onclick = Theme.toggle; addEventListener('themechange', theme);
   $('routines').onchange = e => pick(+e.target.value);
   $('choices').onchange = e => { focus = +e.target.value; edit = false; solve(true); };
   $('edit').onclick = () => { edit = !edit; draw(); };
