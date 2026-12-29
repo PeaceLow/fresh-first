@@ -6,11 +6,12 @@
 <!-- connect-src 'self' : la page ne peut parler qu'à son propre serveur, jamais à un tiers. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Fresh First</title>
-<meta name="description" content="Lit ton export Hevy, mesure ce que chaque exercice perd selon les séries déjà faites, et propose un meilleur ordre pour ta séance.">
+<meta name="description" content="Find out how many reps your exercise order costs you, and get a better one sent to Hevy.">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="preload" href="assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css">
+<script src="js/theme.js"></script>
 <script defer src="js/engine.js"></script>
 <script defer src="js/demo.js"></script>
 <script defer src="js/i18n.js"></script>
@@ -22,11 +23,14 @@
 <svg width="0" height="0" class="defs" aria-hidden="true"><defs>
   <symbol id="i-grip" viewBox="0 0 20 20"><path d="M7.5 5v.01M12.5 5v.01M7.5 10v.01M12.5 10v.01M7.5 15v.01M12.5 15v.01"/></symbol>
   <symbol id="i-back" viewBox="0 0 20 20"><path d="m12 5-5 5 5 5"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 20 20"><path d="M16.5 11.8A7 7 0 0 1 8.2 3.5a7 7 0 1 0 8.3 8.3Z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.2"/><path d="M10 2v1.6M10 16.4V18M2 10h1.6M16.4 10H18M4.3 4.3l1.2 1.2M14.5 14.5l1.2 1.2M15.7 4.3l-1.2 1.2M5.5 14.5l-1.2 1.2"/></symbol>
 </defs></svg>
 
 
 <header class="top">
   <a class="brand" href="#seance"><img src="assets/icon.svg" width="28" height="28" alt=""><span>Fresh First</span></a>
+  <button class="btn quiet icon" id="theme" type="button"><svg aria-hidden="true"><use href="#i-moon"/></svg></button>
   <button class="btn quiet" id="lang" type="button"></button>
   <button class="btn" id="importBtn" type="button" popovertarget="importer"></button>
 </header>
@@ -37,6 +41,7 @@
     <h2 id="impT" data-t="connectTitle"></h2>
     <p class="lead" data-t="connectText"></p>
     <a class="btn primary wide" href="/api/login" data-t="connect"></a>
+    <p class="fine"><a class="link" href="privacy.html" data-t="privacyLink"></a></p>
   </div>
   <div id="account" hidden>
     <h2 id="who"></h2>

@@ -3,9 +3,9 @@ const I18N = {
   fr: {
     locale: 'fr-FR',
     docTitle: 'Fresh First, l\'ordre de tes exercices Hevy',
-    navLabel: 'Vues', langLabel: 'Switch to English', langBtn: 'EN',
+    navLabel: 'Vues', langLabel: 'Switch to English', langBtn: 'EN', toDark: 'Passer en mode sombre', toLight: 'Passer en mode clair',
     connectShort: 'Connecter Hevy', account: 'Compte', connectTitle: 'Voir tes propres séances', connect: 'Se connecter avec Hevy', connected: u => u ? `Connecté : ${u}` : 'Compte connecté',
-    connectText: 'Fresh First lira tes séances, tes exercices et ton unité de poids. Il ne crée une routine que si tu le demandes.', orCsv: 'Importer un fichier CSV à la place',
+    connectText: 'Pour calculer ton ordre, Fresh First lira tes séances, tes exercices, tes routines et ton profil (nom, photo, unité de poids). Il ne crée une routine que si tu le demandes. Tes données passent par notre hébergeur, Vercel, et ne sont pas conservées.', orCsv: 'Importer un fichier CSV à la place',
     accountText: 'Tes séances sont relues à chaque visite et ne sont stockées nulle part.', logout: 'Se déconnecter', logoutHint: 'Pour retirer aussi l\'accès côté Hevy : réglages du profil, « Apps and AI plugins ».', privacyLink: 'Confidentialité',
     reading: 'Lecture de tes séances Hevy', readingSub: 'Quelques secondes si ton historique est long.',
     send: 'Envoyer dans Hevy', sendTitle: 'Créer cette routine dans Hevy\u00a0?', sendText: r => `Une copie de ta routine sera créée avec les exercices affichés, dans ce nouvel ordre, avec « (Fresh First) » à la fin de son nom. Ta routine « ${r} » ne change pas.`, sendOk: 'Créer la copie', sending: 'Envoi en cours', sent: t => `« ${t} » est dans tes routines Hevy.`,
@@ -78,9 +78,9 @@ const I18N = {
   en: {
     locale: 'en-GB',
     docTitle: 'Fresh First, the right order for your Hevy exercises',
-    navLabel: 'Views', langLabel: 'Passer en français', langBtn: 'FR',
+    navLabel: 'Views', langLabel: 'Passer en français', langBtn: 'FR', toDark: 'Switch to dark mode', toLight: 'Switch to light mode',
     connectShort: 'Connect Hevy', account: 'Account', connectTitle: 'See your own workouts', connect: 'Log in with Hevy', connected: u => u ? `Connected as ${u}` : 'Account connected',
-    connectText: 'Fresh First will read your workouts, your exercises and your weight unit. It only creates a routine when you ask.', orCsv: 'Import a CSV file instead',
+    connectText: 'To work out your order, Fresh First will read your workouts, exercises, routines and profile (name, picture, weight unit). It only creates a routine when you ask. Your data passes through our host, Vercel, and is not kept.', orCsv: 'Import a CSV file instead',
     accountText: 'Your workouts are read again on each visit and stored nowhere.', logout: 'Disconnect', logoutHint: 'To remove access on the Hevy side too: profile settings, “Apps and AI plugins”.', privacyLink: 'Privacy',
     reading: 'Reading your Hevy workouts', readingSub: 'A few seconds if you have a long history.',
     send: 'Send to Hevy', sendTitle: 'Create this routine in Hevy?', sendText: r => `A copy of your routine will be created with the exercises shown, in this new order, with “(Fresh First)” at the end of its name. Your “${r}” routine does not change.`, sendOk: 'Create the copy', sending: 'Sending', sent: t => `“${t}” is now in your Hevy routines.`,
