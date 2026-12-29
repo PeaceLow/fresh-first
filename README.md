@@ -4,7 +4,7 @@
 
 Lit ton historique Hevy, calcule ce que chaque exercice perd selon les séries déjà faites avant lui, et propose un meilleur ordre pour tes routines. Prévu pour Hevy Labs, catégorie Insight. Projet indépendant, non affilié à Hevy.
 
-Une idée par écran : l'app montre les reps que l'ordre te fait perdre, un bouton les récupère. En français et en anglais, sur téléphone comme sur ordinateur.
+Une idée par écran : l'app montre les reps que l'ordre te fait perdre, un bouton propose un meilleur ordre. En français et en anglais, sur téléphone comme sur ordinateur.
 
 ## Lancer
 

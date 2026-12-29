@@ -20,7 +20,7 @@
 </head>
 <body>
 <svg width="0" height="0" class="defs" aria-hidden="true"><defs>
-  <symbol id="i-grip" viewBox="0 0 20 20"><path d="M4 7h12M4 13h12"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 20 20"><path d="M7.5 5v.01M12.5 5v.01M7.5 10v.01M12.5 10v.01M7.5 15v.01M12.5 15v.01"/></symbol>
   <symbol id="i-back" viewBox="0 0 20 20"><path d="m12 5-5 5 5 5"/></symbol>
 </defs></svg>
 
@@ -63,7 +63,9 @@
 
 <main>
   <section id="v-seance">
-    <div class="pickbar"><div class="routines" id="routines" role="group" data-label="routinesLabel"></div><p class="fine" id="tag"></p></div>
+    <div class="intro" id="intro" hidden><h2 data-t="introTitle"></h2><p data-t="introText"></p><p data-t="introDemo"></p></div>
+    <p class="fine" id="choose"></p>
+    <div class="routines" id="routines" role="group" data-label="routinesLabel"></div>
     <div class="hero" aria-live="polite"><h1 id="h1"></h1><p id="sub"></p></div>
     <div id="work">
       <div class="acts" id="acts">
@@ -72,10 +74,11 @@
         <button class="btn primary big" id="send" type="button" popovertarget="sendBox" data-t="send"></button>
         <button class="btn big" id="copy" type="button"></button>
       </div>
-      <div class="bar"><h2 id="hint"></h2><div class="seg" id="view" role="group" data-label="toggle"><button type="button" data-v="before" data-t="before"></button><button type="button" data-v="after" data-t="after"></button></div></div>
+      <div class="bar"><h2 id="listT"></h2><div class="seg" id="view" role="group" data-label="toggle"><button type="button" data-v="before" data-t="before"></button><button type="button" data-v="after" data-t="after"></button></div></div>
+      <p class="fine" id="hint"></p>
+      <p class="legend" id="legend"></p>
       <ol class="list" id="list"></ol>
       <div id="rare" hidden><p class="fine" data-t="rare"></p><div class="chips" id="chips"></div></div>
-      <p class="legend"><i class="dot on"></i><span data-t="dotOn"></span><i class="dot lost"></i><span data-t="dotLost"></span></p>
       <p class="proof"><span id="proof"></span> <a class="link" id="proofLink" data-t="proofLink"></a></p>
     </div>
   </section>

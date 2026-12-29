@@ -91,7 +91,7 @@
   const list = SessionList({ root: $('list'), onMove: (id, to) => { now = Engine.move(now, id, to); manual = true; view = 'after'; draw(); }, onPick: id => { focus = id; solve(); }, text: { name: e => short(e.name), pick: e => esc(T.pick(cut(e.name)[0])), grip: e => esc(T.grip(cut(e.name)[0])) } });
 
   function routines() {
-    $('tag').textContent = demo ? T.demoTag : '';
+    $('choose').textContent = demo ? T.chooseDemo : T.choose; $('intro').hidden = !demo; $('choose').hidden = !R.length;
     $('routines').innerHTML = R.map((r, i) => `<button type="button" data-i="${i}" aria-pressed="${i === sel}">${esc(r.title)}</button>`).join('');
   }
   function pick(i) {
@@ -113,10 +113,10 @@
   function solve() { now = Engine.optimise(base, focus); manual = false; view = 'after'; draw(); }
 
   function draw(jump) {
-    const after = view === 'after', shown = after ? now : base, L = Engine.losses(shown), info = {}, D = {};
+    const after = view === 'after', shown = after ? now : base, L = Engine.losses(shown), info = {}, D = {}, was = e => base.findIndex(x => x.id === e.id);
     shown.forEach((e, i) => {
       const l = Math.min(e.total, lost(e, L[i].pct)), gain = after ? e.was - l : 0, off = e.g === 'autre'; D[e.id] = { e, l, gain, i, prior: L[i].prior };
-      info[e.id] = { lost: l, gain, after, focus: e.id === focus, sub: `${e.kg ? load1(e.kg) : T.body} × ${e.total - l}${e.ss != null ? ', superset' : ''}${cut(e.name)[1] ? ` · ${cut(e.name)[1]}` : ''}`,
+      info[e.id] = { lost: l, gain, after, focus: e.id === focus, sub: `${e.kg ? load1(e.kg) : T.body} × ${e.total - l}${e.ss != null ? ', superset' : ''}${cut(e.name)[1] && !after ? ` · ${cut(e.name)[1]}` : ''}${after && !manual && e.id === focus ? ` · ${T.priority}` : ''}${after && was(e) !== i ? ` · ${T.wasAt(was(e) + 1)}` : ''}`,
         // « Avant » montre ce que tu perds ; « Après » ne montre que ce qui change.
         val: off ? '' : gain > 0 ? T.repsWon(T.reps(gain)) : after ? (gain < 0 ? T.repsLost(T.reps(-gain)) : '') : l ? T.repsLost(T.reps(l)) : '' };
     });
@@ -138,7 +138,9 @@
     $('fix').hidden = after || !f || !f.l; $('mine').hidden = !(after && demo); $('send').hidden = !(after && can && changed); $('copy').hidden = !after || demo || !changed; $('copy').classList.toggle('primary', !can);
     $('acts').hidden = [...$('acts').children].every(b => b.hidden);
     $('view').hidden = !changed; for (const b of $('view').children) b.setAttribute('aria-pressed', b.dataset.v === view);
-    $('hint').textContent = T.tapHint; $('copy').textContent = T.copy;
+    $('listT').textContent = !after ? T.listNow : manual ? T.listMine : T.listBest; $('hint').textContent = T.tapHint;
+    const key = [['on', T.dotOn], ...(after ? [['won', T.dotWon], ['lost', T.dotTrade]].filter(([k]) => Object.values(D).some(x => k === 'won' ? x.gain > 0 : x.gain < 0)) : [['lost', T.dotLost]])];
+    $('legend').innerHTML = key.map(([k, t]) => `<span><i class="dot ${k}"></i>${t}</span>`).join(''); $('copy').textContent = T.copy;
     const c = f && A.ex[f.e.name]; $('proof').parentElement.hidden = !c; if (c) { $('proof').textContent = c.sure ? T.proof(T.nSessions(c.n)) : T.proofUnsure(T.nSessions(c.n)); $('proofLink').href = link(c); }
     $('sendT').textContent = T.sendText(R[sel].title); $('sendMsg').textContent = ''; $('sendOk').hidden = false;
   }
@@ -186,7 +188,8 @@
 
   // ---------- Événements ----------
   $('routines').onclick = e => { const b = e.target.closest('button'); if (b) pick(+b.dataset.i); };
-  $('fix').onclick = solve;
+  // Sur téléphone, on remonte le titre pour que la liste qui change soit visible.
+  $('fix').onclick = () => { solve(); if ($('list').getBoundingClientRect().top > innerHeight * .6) $('h1').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
   $('view').onclick = e => { const b = e.target.closest('button'); if (b) { view = b.dataset.v; draw(); } };
   let copyT; $('copy').onclick = () => { const say = s => { $('copy').textContent = s; clearTimeout(copyT); copyT = setTimeout(() => $('copy').textContent = T.copy, 2000); }, txt = now.map((e, i) => `${i + 1}. ${e.name}`).join('\n'); (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => say(T.copied), () => say(T.copyFail)); };
   $('lang').onclick = () => { lang = lang === 'fr' ? 'en' : 'fr'; store.set(LANG, lang); T = I18N[lang]; $('msg').textContent = ''; if (demo) { location.hash = location.hash.split('/')[0]; loadDemo(); } else render(); };

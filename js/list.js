@@ -9,7 +9,7 @@ function SessionList({ root, onMove, onPick, text }) {
     root.innerHTML = list.map(e => `<li data-id="${e.id}"><button type="button" class="pick" aria-label="${text.pick(e)}"${e.g === 'autre' ? ' disabled' : ''}><span class="pos"></span><span class="nm"><b>${text.name(e)}</b><small></small></span><span class="dots" aria-hidden="true">${'<i class="dot"></i>'.repeat(e.total)}</span><span class="val"></span></button><button type="button" class="grip" aria-label="${text.grip(e)}"><svg><use href="#i-grip"/></svg></button></li>`).join('');
     list.forEach((e, i) => { const li = root.children[i]; rows[e.id] = { li, pos: li.querySelector('.pos'), sub: li.querySelector('small'), val: li.querySelector('.val'), dots: li.querySelectorAll('.dot') }; });
   }
-  // info[id] = { lost, gain, after, sub, val, focus }. Après : une rep déjà perdue avant devient grise, seul le changement est coloré.
+  // info[id] = { lost, gain, after, sub, val, focus }. Après : une rep déjà perdue avant n'est plus dessinée, seul le changement est coloré.
   function show(list, info, jump) {
     order = list; measure();
     list.forEach((e, i) => {
