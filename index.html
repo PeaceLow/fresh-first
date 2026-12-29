@@ -6,7 +6,7 @@
 <!-- connect-src 'self' : la page ne peut parler qu'à son propre serveur, jamais à un tiers. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Fresh First</title>
-<meta name="description" content="Lit ton export Hevy, mesure ce que chaque exercice perd selon les séries déjà faites, et propose un meilleur ordre pour ta séance.">
+<meta name="description" content="Find out how many reps your exercise order costs you, and get a better one sent to Hevy.">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="preload" href="assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -37,6 +37,7 @@
     <h2 id="impT" data-t="connectTitle"></h2>
     <p class="lead" data-t="connectText"></p>
     <a class="btn primary wide" href="/api/login" data-t="connect"></a>
+    <p class="fine"><a class="link" href="privacy.html" data-t="privacyLink"></a></p>
   </div>
   <div id="account" hidden>
     <h2 id="who"></h2>

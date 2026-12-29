@@ -2,4 +2,6 @@ test.js
 test-api.js
 dev.js
 README.md
+README.fr.md
+docs
 .env*
